@@ -6,7 +6,7 @@
 ![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat&logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-000000?style=flat&logo=express&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=flat&logo=mysql&logoColor=white)
-![OpenAI](https://img.shields.io/badge/GPT--4o_vision-412991?style=flat&logo=openai&logoColor=white)
+![OpenAI GPT-4o](https://img.shields.io/badge/OpenAI-GPT--4o_vision-412991?style=flat)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
 
 **Piyo** is an expense and reimbursement platform for companies in Panama. Teams register the invoices they pay on behalf of their clients or projects, and Piyo tracks what is pending, closes reimbursements per account and exports them to Excel. Its main feature is an **AI invoice scanner**: you upload a photo or a PDF of an invoice and the form fills itself in about 2 seconds.
