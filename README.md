@@ -36,7 +36,7 @@ Piyo turns that pile into structured records: **snap a photo, check the form, sa
 | Vendor | El Trapiche, S.A. | Matched to a registered vendor by **RUC**, then by legal or trade name |
 | Subtotal · ITBMS · Total | `38.00` · `2.66` · `40.66` | The suggested 10 % tip is ignored |
 
-It works with phone photos (JPG, PNG, WEBP and iPhone **HEIC**), including rotated or slightly blurry ones, and with electronic invoices in **PDF**. Users always review the data before saving: the AI fills the form, a person confirms it.
+It works with phone photos (JPG, PNG, WEBP and iPhone **HEIC**), including rotated or slightly blurry ones, and with electronic invoices in **PDF**. The amounts are **checked in code** (subtotal + ITBMS = total, and a valid ITBMS rate) before they reach the form. Users always review the data before saving: the AI fills the form, a person confirms it.
 
 ---
 
@@ -48,7 +48,7 @@ It works with phone photos (JPG, PNG, WEBP and iPhone **HEIC**), including rotat
 |---|---|
 | **API** | 69 REST endpoints across 11 modules · Node.js + Express |
 | **Database** | MySQL · 12 tables, every business table scoped to an organization |
-| **AI scanner** | GPT-4o vision · ~2 s per invoice · 5/5 test invoices read field-exact |
+| **AI scanner** | GPT-4o vision · ~2 s per invoice · 6/6 test invoices handled correctly, including a misprinted total |
 | **Clients** | Admin web app (React + TypeScript) |
 | **Tenancy** | Multi-organization, with owner / admin / member roles and a super-admin |
 
@@ -91,6 +91,16 @@ flowchart LR
 ### 🤖 An AI scanner built for Panamanian invoices
 The scanner sends the image (or the PDF itself, as a native file input) to **GPT-4o vision** with a prompt written for local invoices: how to find the RUC and its check digit, how to tell ITBMS from other taxes, that tax-exempt receipts have an ITBMS of 0, and that tips are not part of the total. The model must answer in **JSON mode at temperature 0**, and the server never trusts that answer as-is: dates must match `YYYY-MM-DD`, amounts are parsed as numbers, and anything that doesn't validate comes back empty instead of wrong.
 
+### ✅ Totals and taxes are validated in code, not by the model
+An LLM can misread a digit, and a real invoice can be printed wrong. So every scan goes through a deterministic check:
+- **subtotal + ITBMS = total**, with a 2-cent tolerance for rounding;
+- **ITBMS between 0 % and 15 % of the subtotal**: Panama's rates are 0 % (exempt), 7 %, 10 % and 15 %, and receipts that mix exempt and taxed items fall in between;
+- **no negative amounts**, and if exactly one amount is missing it is **calculated** from the other two and flagged as calculated.
+
+If the totals don't add up, the scanner asks the model to **re-read only the amounts** once, which usually fixes a misread digit. If they still don't add up, the invoice really is printed that way, so the form shows a warning with the expected total and a one-click fix. The same rules run in the browser while the user types amounts by hand. The rules are covered by **12 unit tests** (`node:test`).
+
+![Warning when the printed total doesn't add up](media/10-montos-no-cuadran.png)
+
 ### 🔎 Vendor matching that survives real-world names
 Receipts print names like *"COCHEZ Y CIA., S.A."* while the vendor is registered as *Novey*. Matching runs in order of reliability:
 1. **RUC**: digits only, check digit removed, so `2511-88-102938 DV 45` and `2511-88-102938` match.
@@ -100,7 +110,7 @@ Receipts print names like *"COCHEZ Y CIA., S.A."* while the vendor is registered
 If no vendor matches, the user sees the legal name and RUC that were read, so they can register the vendor in one step.
 
 ### 🧪 The scanner is tested, not just demoed
-A test suite generates fictitious invoices that cover the hard cases: a clean PNG, a **rotated and blurred phone photo**, a **tax-exempt** supermarket receipt, a **PDF e-invoice** and an **iPhone HEIC** whose receipt only shows the legal name. Each one is scanned through the real API and compared field by field with the expected values. Result: **5/5 invoices exact, all five vendors matched by RUC, 1.6–2.9 s each**. The same suite checks that scanning leaves no files on the server.
+A test suite generates fictitious invoices that cover the hard cases: a clean PNG, a **rotated and blurred phone photo**, a **tax-exempt** supermarket receipt, a **PDF e-invoice**, an **iPhone HEIC** whose receipt only shows the legal name, and an invoice with a **misprinted total**. Each one is scanned through the real API and compared field by field with the expected values, including the result of the amount validation. Result: **6/6 correct**: every field exact, all six vendors matched by RUC, the ITBMS rate detected (0 %, 7 % and 10 %), and the misprinted total flagged even after the second reading. Each scan takes 1.5–3 s. The same suite checks that scanning leaves no files on the server.
 
 ### 📎 Stateless scanning and private files
 - Scanning works **in memory**: the file is only stored once, when the invoice is saved, so abandoned scans leave nothing behind.
@@ -126,7 +136,7 @@ MySQL `DATE` columns were being turned into JavaScript `Date` objects at local m
 | AI | OpenAI GPT-4o (vision, JSON mode), heic-convert |
 | Database | MySQL 8 |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS, Axios, ApexCharts |
-| Quality & tooling | Scanner evaluation suite, Docker, Playwright (demo recording) |
+| Quality & tooling | node:test unit tests, scanner evaluation suite, Docker, Playwright (demo recording) |
 
 ## Related
 
